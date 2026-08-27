@@ -17,6 +17,7 @@ C_LEN equ -64
 CANDIDATE_BASE equ -80
 CANDIDATE_SIZE equ (BIGNUM_CAPACITY + 1) * 8
 CANDIDATE equ CANDIDATE_BASE - CANDIDATE_SIZE
+; Round the derived frame size up to a 16-byte System V stack boundary.
 FRAME_SIZE equ ((-CANDIDATE + 15) / 16) * 16
 ERROR_NULL equ -1
 ERROR_LENGTH equ -2
@@ -45,13 +46,18 @@ bignum_mod_sub:
     cmp     r8, BIGNUM_CAPACITY
     ja      .error_length
     mov     r9, r8
-.trim_a:
     test    r9, r9
     jz      .a_done
-    cmp     qword [rsi + r9*8 - 8], 0
-    jne     .a_done
+.trim_a:
     dec     r9
-    jmp     .trim_a
+    cmp     qword [rsi + r9*8], 0
+    jne     .a_top_nonzero
+    test    r9, r9
+    jnz     .trim_a
+    xor     r9d, r9d
+    jmp     .a_done
+.a_top_nonzero:
+    inc     r9
 .a_done:
     mov     [rbp + A_LEN], r9
 
@@ -59,13 +65,18 @@ bignum_mod_sub:
     cmp     r8, BIGNUM_CAPACITY
     ja      .error_length
     mov     r9, r8
-.trim_b:
     test    r9, r9
     jz      .b_done
-    cmp     qword [rdx + r9*8 - 8], 0
-    jne     .b_done
+.trim_b:
     dec     r9
-    jmp     .trim_b
+    cmp     qword [rdx + r9*8], 0
+    jne     .b_top_nonzero
+    test    r9, r9
+    jnz     .trim_b
+    xor     r9d, r9d
+    jmp     .b_done
+.b_top_nonzero:
+    inc     r9
 .b_done:
     mov     [rbp + B_LEN], r9
 
@@ -73,13 +84,17 @@ bignum_mod_sub:
     cmp     r8, BIGNUM_CAPACITY
     ja      .error_length
     mov     r9, r8
-.trim_m:
     test    r9, r9
     jz      .error_mod_zero
-    cmp     qword [rcx + r9*8 - 8], 0
-    jne     .m_done
+.trim_m:
     dec     r9
-    jmp     .trim_m
+    cmp     qword [rcx + r9*8], 0
+    jne     .m_top_nonzero
+    test    r9, r9
+    jnz     .trim_m
+    jmp     .error_mod_zero
+.m_top_nonzero:
+    inc     r9
 .m_done:
     mov     [rbp + M_LEN], r9
 

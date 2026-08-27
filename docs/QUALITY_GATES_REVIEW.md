@@ -34,8 +34,8 @@ A controlled kernel-only run used the same seed, profiles, data count, and itera
 
 | Mode | C11 | ASM | Relative result |
 |---|---:|---:|---:|
-| ST, 200,000 calls | 84.722 ns/call | 43.694 ns/call | ASM 1.94x faster |
-| MT, 2 workers, 400,000 total calls | 69.450 ns/call | 45.930 ns/call | ASM 1.51x faster |
+| ST, 200,000 calls | 86.069 ns/call | 47.826 ns/call | ASM 1.80x faster |
+| MT, 2 workers, 400,000 total calls | 46.266 ns/call | 44.382 ns/call | ASM 1.04x faster |
 
 The benchmark adapter creates valid reduced residues and uses the public `benchmark-framework` distribution under `libs/benchmark-framework/dist`.
 
@@ -47,7 +47,7 @@ README, public headers, adapter documentation, profile documentation, design not
 
 The first review correctly highlighted the general risk of losing CF across `sbb` loop-control instructions. The implementation already materialized borrow for those loops; the follow-up hardening keeps that invariant explicit. The reported `compare_ab` infinite loop is not present: the loop decrements `r10` before each equal-word comparison and therefore terminates. The reported range-loop concern is also intentional: equality at the final word means an operand equals the modulus and must return `BIGNUM_MOD_SUB_ERROR_OPERAND_RANGE`.
 
-The second review's unused `BORROW` observation was valid and the symbol was removed. `FRAME_SIZE` is now computed from the candidate offset and rounded to a 16-byte boundary. The wrapped addition now uses `ADC` while using `DEC`/`JNZ` loop control that preserves CF. Pointer alignment checks were not added because unaligned x86-64 accesses are valid and alignment is not part of the public contract; arbitrary invalid addresses cannot be safely validated by this function. Full-capacity result copying is retained to guarantee deterministic physical tail publication.
+The second review's unused `BORROW` observation was valid and the symbol was removed. `FRAME_SIZE` is now computed from the candidate offset and rounded to a 16-byte boundary. The wrapped addition now uses `ADC` while using `DEC`/`JNZ` loop control that preserves CF. The trim loops were micro-optimized by keeping the zero-length guard outside the loop and explicitly restoring the logical length when a non-zero top word is found; a regression run caught and fixed the intermediate underflow/length-restoration issue. Pointer alignment checks were not added because unaligned x86-64 accesses are valid and alignment is not part of the public contract; arbitrary invalid addresses cannot be safely validated by this function. Full-capacity result copying is retained to guarantee deterministic physical tail publication.
 
 ## Conclusion
 
