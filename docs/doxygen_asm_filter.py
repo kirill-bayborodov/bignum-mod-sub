@@ -11,8 +11,8 @@ def main() -> int:
         line = raw.strip()
         if line.startswith(";"):
             print("//" + line[1:])
-        elif line == "global bignum_template":
-            print("void bignum_template(void);")
+        elif line == "global bignum_mod_sub":
+            print("void bignum_mod_sub(void);")
         else:
             print()
     return 0
