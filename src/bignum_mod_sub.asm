@@ -6,7 +6,6 @@ BITS 64
 section .text
 BIGNUM_CAPACITY equ 32
 BIGNUM_LEN_OFFSET equ BIGNUM_CAPACITY * 8
-FRAME_SIZE equ 352
 RESULT_PTR equ -8
 A_PTR equ -16
 B_PTR equ -24
@@ -15,10 +14,10 @@ A_LEN equ -40
 B_LEN equ -48
 M_LEN equ -56
 C_LEN equ -64
-BORROW equ -72
 CANDIDATE_BASE equ -80
 CANDIDATE_SIZE equ (BIGNUM_CAPACITY + 1) * 8
 CANDIDATE equ CANDIDATE_BASE - CANDIDATE_SIZE
+FRAME_SIZE equ ((-CANDIDATE + 15) / 16) * 16
 ERROR_NULL equ -1
 ERROR_LENGTH equ -2
 ERROR_MOD_ZERO equ -3
@@ -99,6 +98,7 @@ bignum_mod_sub:
     cmp     rax, [rcx + r10*8]
     ja      .error_range
     jb      .check_b_range
+    ; Equality after the final word means a == modulus and is invalid.
     test    r10, r10
     jz      .error_range
     jmp     .compare_a
@@ -118,6 +118,7 @@ bignum_mod_sub:
     cmp     rax, [rcx + r10*8]
     ja      .error_range
     jb      .zero_candidate
+    ; Equality after the final word means b == modulus and is invalid.
     test    r10, r10
     jz      .error_range
     jmp     .compare_b
@@ -219,26 +220,22 @@ bignum_mod_sub:
     inc     r10
     cmp     r10, r8
     jb      .wrapped_sub
-    ; Add a to modulus-b, retaining carry without flag-clobbering loop control.
+    ; Add a to modulus-b with ADC. INC and DEC preserve CF, so the
+    ; arithmetic carry survives loop control without setc/or bookkeeping.
+    mov     r8, [rbp + A_LEN]
     xor     r10d, r10d
-    xor     r11d, r11d
+    clc
+    test    r8, r8
+    jz      .wrapped_add_done
 .wrapped_add:
-    cmp     r10, [rbp + A_LEN]
-    jae     .wrapped_add_done
     mov     rax, [rdi + r10*8]
-    add     rax, [rsi + r10*8]
-    setc    r9b
-    movzx   r9, r9b
-    add     rax, r11
-    setc    r11b
-    movzx   r11, r11b
-    or      r11, r9
+    adc     rax, [rsi + r10*8]
     mov     [rdi + r10*8], rax
     inc     r10
-    jmp     .wrapped_add
+    dec     r8
+    jnz     .wrapped_add
 .wrapped_add_done:
-    test    r11, r11
-    jz      .normalize
+    jnc     .normalize
     mov     r10, [rbp + A_LEN]
 .propagate:
     cmp     r10, [rbp + C_LEN]

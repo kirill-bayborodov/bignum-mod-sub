@@ -80,6 +80,9 @@ static void test_contract(void)
     assert(bignum_mod_sub(&r, &a, &b, &m) == BIGNUM_MOD_SUB_ERROR_OPERAND_RANGE); expect_equal(&r, &saved);
     m.words[0] = 11U; a.words[0] = 3U; b.words[0] = 5U;
     assert(bignum_mod_sub(&r, &a, &b, &m) == BIGNUM_MOD_SUB_SUCCESS); expect_equal(&r, &expected);
+    a.words[0] = 6U; b.words[0] = 6U;
+    expected = (bignum_t){0};
+    assert(bignum_mod_sub(&r, &a, &b, &m) == BIGNUM_MOD_SUB_SUCCESS); expect_equal(&r, &expected);
 }
 
 static uint64_t next_random(uint64_t *state)
